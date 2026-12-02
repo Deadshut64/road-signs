@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Дорожные знаки</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; background: #2b3a2f; overflow: hidden; touch-action: none;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; user-select: none; -webkit-user-select: none; }
+  #wrap { --s: 1; position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); }
+  canvas { display: block; border-radius: calc(var(--s) * 14px); box-shadow: 0 10px 40px rgba(0,0,0,.5); }
+
+  /* экраны поверх поля */
+  .screen { position: absolute; inset: 0; display: none; flex-direction: column; align-items: center;
+    justify-content: center; gap: calc(var(--s) * 14px); padding: calc(var(--s) * 24px);
+    background: rgba(20,25,22,.72); border-radius: calc(var(--s) * 14px); color: #fff; text-align: center;
+    font-size: calc(var(--s) * 17px); }
+  .screen.show { display: flex; }
+  .screen h1 { font-size: calc(var(--s) * 34px); line-height: 1.1; }
+  .screen h2 { font-size: calc(var(--s) * 28px); }
+  .muted { opacity: .7; font-size: calc(var(--s) * 15px); }
+
+  /* табличка-указатель с названием игры */
+  .plate { background: #1c5fb8; border: calc(var(--s) * 4px) solid #fff; outline: calc(var(--s) * 3px) solid #1c5fb8;
+    border-radius: calc(var(--s) * 12px); padding: calc(var(--s) * 16px) calc(var(--s) * 22px);
+    box-shadow: 0 calc(var(--s) * 8px) 0 rgba(0,0,0,.35); margin-bottom: calc(var(--s) * 10px); }
+  .plate h1 { font-size: calc(var(--s) * 40px); letter-spacing: .02em; }
+  .plate p { margin-top: calc(var(--s) * 6px); font-size: calc(var(--s) * 16px); opacity: .9; }
+  .pole { width: calc(var(--s) * 12px); height: calc(var(--s) * 26px); background: linear-gradient(90deg,#999,#ddd,#888);
+    margin-top: calc(var(--s) * -24px); margin-bottom: calc(var(--s) * 8px); }
+
+  .btn { width: calc(var(--s) * 250px); font: inherit; font-size: calc(var(--s) * 20px); font-weight: 700;
+    padding: calc(var(--s) * 12px) 0; border: 0; border-radius: calc(var(--s) * 12px); cursor: pointer;
+    background: #fff; color: #1f2a22; box-shadow: 0 calc(var(--s) * 4px) 0 #9aa39c; }
+  .btn.main { background: #ffcc00; box-shadow: 0 calc(var(--s) * 4px) 0 #b38f00; font-size: calc(var(--s) * 24px);
+    padding: calc(var(--s) * 15px) 0; }
+  .btn:active { transform: translateY(calc(var(--s) * 3px)); box-shadow: 0 calc(var(--s) * 1px) 0 #9aa39c; }
+  .btn.main:active { box-shadow: 0 calc(var(--s) * 1px) 0 #b38f00; }
+  .btn:focus-visible { outline: 3px solid #ffcc00; outline-offset: 3px; }
+
+  /* правила */
+  .rules { text-align: left; max-width: calc(var(--s) * 340px); display: grid; gap: calc(var(--s) * 10px); line-height: 1.35; }
+  .rules li { list-style: none; padding-left: calc(var(--s) * 28px); position: relative; }
+  .rules li::before { content: ''; position: absolute; left: 0; top: calc(var(--s) * 3px); width: calc(var(--s) * 16px);
+    height: calc(var(--s) * 16px); border-radius: 50%; background: #fff; border: calc(var(--s) * 3px) solid #d8232a; }
+
+  /* цепочка */
+  .chain { width: 100%; max-height: calc(var(--s) * 500px); overflow-y: auto; touch-action: pan-y; display: grid;
+    gap: calc(var(--s) * 6px); padding-right: calc(var(--s) * 4px); }
+  .chain .row { display: flex; align-items: center; gap: calc(var(--s) * 12px); text-align: left;
+    background: rgba(255,255,255,.07); border-radius: calc(var(--s) * 10px); padding: calc(var(--s) * 6px) calc(var(--s) * 10px); }
+  .chain canvas { box-shadow: none; border-radius: 0; flex: none; }
+  .chain .num { color: #ffcc00; font-weight: 700; width: calc(var(--s) * 26px); flex: none; }
+  .chain .tag { margin-left: auto; font-size: calc(var(--s) * 12px); opacity: .6; white-space: nowrap; }
+  .score-big { font-size: calc(var(--s) * 52px); font-weight: 800; line-height: 1; }
+  .record { color: #ffcc00; font-weight: 700; }
+
+  /* издатель */
+  .publisher { position: absolute; bottom: calc(var(--s) * 24px); left: 50%; transform: translateX(-50%); white-space: nowrap;
+    font-size: calc(var(--s) * 13px); letter-spacing: .03em; background: rgba(15,18,16,.85);
+    padding: calc(var(--s) * 5px) calc(var(--s) * 14px); border-radius: 999px; z-index: 1; }
+  .publisher b { color: #e9c58a; }
+  #splash { background: #000; gap: calc(var(--s) * 4px); cursor: pointer; }
+  #splash .logo, #splash .presents { opacity: 0; }
+  #splash.go { animation: shake .12s .15s, shake .12s .55s; }
+  #splash.go .logo { width: calc(var(--s) * 340px); height: auto; opacity: 1; animation: pop .5s .85s ease-out both; }
+  #splash .logo { width: calc(var(--s) * 340px); height: auto; }
+  #splash.go .presents { opacity: .85; animation: fade .6s 1.3s ease-out both; }
+  #splash .presents { font-size: calc(var(--s) * 17px); color: #e9c58a; }
+  #splash .start { position: absolute; left: 50%; top: 50%; width: calc(var(--s) * 170px); height: calc(var(--s) * 170px);
+    transform: translate(-50%, -50%); border: calc(var(--s) * 8px) solid #fff; border-radius: 50%; cursor: pointer;
+    background: radial-gradient(circle at 35% 30%, #ffe066, #ffcc00 55%, #d9a400);
+    box-shadow: 0 0 0 calc(var(--s) * 6px) #d8232a, 0 calc(var(--s) * 10px) calc(var(--s) * 30px) rgba(255,204,0,.35);
+    animation: breathe 1.4s ease-in-out infinite; }
+  #splash .start span { position: absolute; left: 54%; top: 50%; transform: translate(-50%, -50%);
+    border-style: solid; border-color: transparent transparent transparent #1f2a22;
+    border-width: calc(var(--s) * 42px) 0 calc(var(--s) * 42px) calc(var(--s) * 68px); }
+  #splash .start:active { transform: translate(-50%, -50%) scale(.94); }
+  #splash.go .start { display: none; }
+  @keyframes breathe { 50% { transform: translate(-50%, -50%) scale(1.07); } }
+  @keyframes shake { 25% { transform: translate(calc(var(--s) * -6px), calc(var(--s) * 3px)); } 75% { transform: translate(calc(var(--s) * 5px), calc(var(--s) * -2px)); } }
+  @keyframes pop { 0% { transform: scale(.3) rotate(-12deg); opacity: 0; } 70% { transform: scale(1.08) rotate(2deg); opacity: 1; } 100% { transform: none; opacity: 1; } }
+  @keyframes fade { from { transform: translateY(calc(var(--s) * 10px)); opacity: 0; } }
+  @media (prefers-reduced-motion: reduce) { #splash, #splash *:not(.start) { animation: none !important; } }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <canvas id="game"></canvas>
+
+  <div class="screen" id="menu">
+    <div class="plate">
+      <h1>Дорожные<br>знаки</h1>
+      <p>Собери Золотой знак!</p>
+    </div>
+    <div class="pole"></div>
+    <button class="btn main" id="btnPlay">Играть</button>
+    <button class="btn" id="btnHelp">Как играть</button>
+    <button class="btn" id="btnChain">Цепочка знаков</button>
+    <button class="btn" id="btnSound">Звук: вкл</button>
+    <p class="muted" id="menuBest"></p>
+    <p class="publisher">© <b>Студия Щепка</b></p>
+  </div>
+
+  <div class="screen show" id="splash">
+    <img class="logo" src="img/studio-logo.webp" alt="Студия Щепка">
+    <div class="presents">представляет</div>
+    <button class="start" aria-label="Начать"><span></span></button>
+  </div>
+
+  <div class="screen" id="help">
+    <h2>Как играть</h2>
+    <ul class="rules">
+      <li>Водите пальцем или мышью, чтобы выбрать место. Отпустите, и знак упадёт.</li>
+      <li>Два одинаковых знака сливаются в следующий по цепочке.</li>
+      <li>Круглые знаки катятся, а треугольные, квадратные и ромбы ложатся на грани.</li>
+      <li>Не дайте куче подняться выше красной линии, иначе будет пробка!</li>
+      <li>На клавиатуре: стрелки ← → и пробел, Esc для паузы, M для звука.</li>
+    </ul>
+    <button class="btn main" data-back>Понятно</button>
+  </div>
+
+  <div class="screen" id="chain">
+    <h2>Цепочка знаков</h2>
+    <p class="muted">Два одинаковых знака дают следующий</p>
+    <div class="chain" id="chainList"></div>
+    <button class="btn main" data-back>Назад</button>
+  </div>
+
+  <div class="screen" id="pause">
+    <h2>Пауза</h2>
+    <button class="btn main" id="btnResume">Продолжить</button>
+    <button class="btn" id="btnRestart">Заново</button>
+    <button class="btn" data-menu>В меню</button>
+  </div>
+
+  <div class="screen" id="over">
+    <h2>Пробка!</h2>
+    <div class="score-big" id="overScore">0</div>
+    <p id="overBest"></p>
+    <button class="btn main" id="btnAgain">Ещё раз</button>
+    <button class="btn" data-menu>В меню</button>
+  </div>
+</div>
+<script src="lib/matter.min.js"></script>
+<script src="game.js"></script>
+</body>
+</html>
